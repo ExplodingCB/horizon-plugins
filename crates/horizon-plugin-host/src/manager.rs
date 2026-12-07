@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 use crate::engine::{CommandRegistration, EngineHost, Flow, LogLevel, PlayerSnapshot, TextMessage};
@@ -26,12 +26,19 @@ pub struct LoadReport {
 pub struct PluginManager {
     plugins_dir: RwLock<Option<PathBuf>>,
     plugins: RwLock<Vec<Arc<LoadedPlugin>>>,
+    plugin_count: AtomicUsize,
     tick_counter: AtomicU64,
 }
 
 impl PluginManager {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Returns `true` when at least one dynamic plugin is currently loaded.
+    #[inline]
+    pub fn has_plugins(&self) -> bool {
+        self.plugin_count.load(Ordering::Relaxed) > 0
     }
 
     /// Returns the configured plugins directory, if set.
@@ -147,6 +154,7 @@ impl PluginManager {
                 return Err(LoadError::DuplicateId(info.id));
             }
             list.push(Arc::clone(&plugin));
+            self.plugin_count.store(list.len(), Ordering::Release);
         }
 
         let dir = self.plugins_dir();
@@ -164,6 +172,7 @@ impl PluginManager {
         let dir = self.plugins_dir();
         let drained: Vec<Arc<LoadedPlugin>> = {
             let mut list = self.plugins.write().unwrap();
+            self.plugin_count.store(0, Ordering::Release);
             std::mem::take(&mut *list)
         };
         for plugin in drained.into_iter().rev() {
@@ -224,6 +233,9 @@ impl PluginManager {
     }
 
     pub fn dispatch_tick(&self, engine: &mut dyn EngineHost) {
+        if !self.has_plugins() {
+            return;
+        }
         let tick = self.tick_counter.fetch_add(1, Ordering::Relaxed);
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
@@ -232,6 +244,9 @@ impl PluginManager {
     }
 
     pub fn dispatch_player_join(&self, engine: &mut dyn EngineHost, uuid: u128, name: &str) {
+        if !self.has_plugins() {
+            return;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             plugin.on_player_join(engine, dir.as_deref(), uuid, name);
@@ -239,6 +254,9 @@ impl PluginManager {
     }
 
     pub fn dispatch_player_quit(&self, engine: &mut dyn EngineHost, uuid: u128, name: &str) {
+        if !self.has_plugins() {
+            return;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             plugin.on_player_quit(engine, dir.as_deref(), uuid, name);
@@ -251,6 +269,9 @@ impl PluginManager {
         uuid: u128,
         cause: Option<&str>,
     ) {
+        if !self.has_plugins() {
+            return;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             plugin.on_player_death(engine, dir.as_deref(), uuid, cause);
@@ -258,6 +279,9 @@ impl PluginManager {
     }
 
     pub fn dispatch_player_respawn(&self, engine: &mut dyn EngineHost, uuid: u128, name: &str) {
+        if !self.has_plugins() {
+            return;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             plugin.on_player_respawn(engine, dir.as_deref(), uuid, name);
@@ -272,6 +296,9 @@ impl PluginManager {
         message: &str,
         replies: &mut Vec<TextMessage>,
     ) -> Flow {
+        if !self.has_plugins() {
+            return Flow::Continue;
+        }
         for plugin in self.snapshot() {
             if plugin.on_chat(uuid, name, permission, message, replies) == Flow::Cancel {
                 return Flow::Cancel;
@@ -290,6 +317,9 @@ impl PluginManager {
         if let Some(handled) = self.handle_builtin_command(engine, Some(player), trimmed) {
             return handled;
         }
+        if !self.has_plugins() {
+            return Flow::Continue;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             if plugin.on_command(engine, dir.as_deref(), player, trimmed) == Flow::Cancel {
@@ -303,6 +333,9 @@ impl PluginManager {
         let trimmed = command.trim().trim_start_matches('/');
         if let Some(handled) = self.handle_builtin_command(engine, None, trimmed) {
             return handled;
+        }
+        if !self.has_plugins() {
+            return Flow::Continue;
         }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
@@ -319,6 +352,9 @@ impl PluginManager {
         item_id: &str,
         count: u32,
     ) -> Flow {
+        if !self.has_plugins() {
+            return Flow::Continue;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             if plugin.on_use_item(engine, dir.as_deref(), item_id, count) == Flow::Cancel {
@@ -335,6 +371,9 @@ impl PluginManager {
         kind: &str,
         held_item: Option<&str>,
     ) -> Flow {
+        if !self.has_plugins() {
+            return Flow::Continue;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             if plugin.on_interact_entity(engine, dir.as_deref(), entity_id, kind, held_item)
@@ -353,6 +392,9 @@ impl PluginManager {
         kind: &str,
         pos: [f64; 3],
     ) -> Flow {
+        if !self.has_plugins() {
+            return Flow::Continue;
+        }
         let dir = self.plugins_dir();
         for plugin in self.snapshot() {
             if plugin.on_attack_entity(engine, dir.as_deref(), entity_id, kind, pos) == Flow::Cancel
