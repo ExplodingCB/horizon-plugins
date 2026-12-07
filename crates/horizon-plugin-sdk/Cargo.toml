@@ -1,0 +1,13 @@
+[package]
+name = "horizon-plugin-sdk"
+description = "Safe, ergonomic Rust SDK for building dynamic Horizon Minecraft server plugins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+horizon-plugin-abi = { workspace = true }

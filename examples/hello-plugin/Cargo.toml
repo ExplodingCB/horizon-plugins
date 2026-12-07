@@ -1,0 +1,13 @@
+[package]
+name = "hello-plugin"
+description = "Minimal example dynamic plugin for Horizon Minecraft servers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+horizon-plugin-sdk = { workspace = true }

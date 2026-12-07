@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/horizon-plugin-abi",
+    "crates/horizon-plugin-sdk",
+    "crates/horizon-plugin-host",
+    "examples/hello-plugin",
+    "examples/motd-announcer",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/ExplodingCB/horizon-plugins"
+homepage = "https://github.com/ExplodingCB/horizon-plugins"
+keywords = ["minecraft", "horizon", "plugin", "ffi", "cdylib"]
+categories = ["games", "api-bindings"]
+
+[workspace.dependencies]
+horizon-plugin-abi = { path = "crates/horizon-plugin-abi", version = "0.1.0" }
+horizon-plugin-sdk = { path = "crates/horizon-plugin-sdk", version = "0.1.0" }
+horizon-plugin-host = { path = "crates/horizon-plugin-host", version = "0.1.0" }
+libloading = "0.8"
